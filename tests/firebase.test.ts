@@ -41,7 +41,8 @@ it("initializes App Check and binds both raw document operations to device-only 
   const { enable, infer, diagnosticState, checkAttestation } =
     await import("../src/lib/firebase");
   expect(mocks.initialize).not.toHaveBeenCalled();
-  await enable(() => {});
+  const activation=await enable(() => {});
+  expect(activation).toMatchObject({init:{detector:"ok",cloud:"ok",lite:"ok"},initMs:expect.any(Number),sessionMs:expect.any(Number),firstPromptMs:expect.any(Number)});
   await enable(()=>{});
   await infer("detector","fictional sample");
   expect(create).toHaveBeenCalledTimes(1);

@@ -42,10 +42,27 @@ const rules: [string, RegExp, ((value: string) => boolean)?][] = [
   ["AMOUNT", /[₹$]\s*\d[\d,]*(?:\.\d+)?/g],
 ];
 
+export const nameCue = /\b(?:(?:Dear|Hi|Hello|Mr|Mrs|Ms|Dr)\b\.?[, \t]+|(?:Patient|Customer|Name|Account holder|Recruiter|Employee)[ \t]*:[ \t]*)/i;
+function labelledNames(text:string):Span[] {
+  const names=new Set<string>();
+  for(const cue of text.matchAll(new RegExp(nameCue.source,"gi"))){
+    const tail=text.slice(cue.index!+cue[0].length);
+    const value=/^(?:\p{Lu}[\p{L}\p{M}’'-]*)(?:[ \t]+\p{Lu}[\p{L}\p{M}’'-]*){0,2}/u.exec(tail)?.[0];
+    if(value && !/^(?:Sir|Madam|Team|Team Members|Customer|Patient|Hiring Manager|All|Recruiter)$/i.test(value))names.add(value);
+  }
+  const spans:Span[]=[];
+  for(const name of names){
+    const literal=name.replace(/[ \t]+/g,"[ \\t]+");
+    for(const m of text.matchAll(new RegExp("(?<![\\p{L}\\p{M}])"+literal+"(?![\\p{L}\\p{M}])","giu"))){
+      spans.push({start:m.index!,end:m.index!+m[0].length,type:"PERSON"});
+    }
+  }
+  return spans;
+}
 export function regexDetect(text: string): Span[] {
-  return rules.flatMap(([type, pattern, valid]) =>
+  return labelledNames(text).concat(rules.flatMap(([type, pattern, valid]) =>
     [...text.matchAll(pattern)]
       .filter((m) => !valid || valid(m[0]))
       .map((m) => ({ start: m.index!, end: m.index! + m[0].length, type })),
-  );
+  ));
 }

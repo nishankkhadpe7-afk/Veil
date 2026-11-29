@@ -10,7 +10,7 @@ import {
   getGenerativeModel,
   InferenceMode,
 } from "firebase/ai";
-import { schema } from "../pipeline/nano";
+import { schema,textSchema } from "../pipeline/nano";
 import { policy } from "../pipeline/tasks";
 import {describeCloudError} from "./cloudError";
 
@@ -43,7 +43,7 @@ function setup() {
     mode: InferenceMode.ONLY_ON_DEVICE,
     onDeviceParams: {
       createOptions: { expectedInputs: [{ type: "text" }] },
-      promptOptions: { responseConstraint: schema },
+      promptOptions: { responseConstraint: textSchema },
     },
   });
   const lite = getGenerativeModel(ai, {
@@ -74,6 +74,7 @@ function getModels() {
 export const modelNames = ["detector", "lite", "cloud"] as const;
 type Model = (typeof modelNames)[number];
 export const diagnosticState = {
+  initMs:null as number|null,
   cloudError:"None observed", sessionMs:null as number|null, firstPromptMs:null as number|null,
   init: {} as Partial<Record<Model, string>>,
   source: {} as Partial<Record<Model|"image", string>>,
@@ -93,14 +94,15 @@ export async function testCloud(){
   try {const {response}=await getModels().probe().generateContent("Reply with OK");return "Success · "+String(response.inferenceSource??"unreported");}
   catch(e){return diagnosticState.cloudError=describeCloudError(e);}
 }
-type LocalSession={clone?:()=>Promise<LocalSession>;prompt:(text:string,options:{responseConstraint:typeof schema})=>Promise<string>;destroy:()=>void};
+type LocalSession={clone?:()=>Promise<LocalSession>;prompt:(text:string,options:{responseConstraint:typeof textSchema})=>Promise<string>;destroy:()=>void};
 let base:LocalSession|undefined;
-let ready:Promise<void>|undefined;
+let ready:ReturnType<typeof activate>|undefined;
 export function enable(progress:(fraction:number)=>void,warming=()=>{}){
   return ready??=activate(progress,warming).catch(e=>{base?.destroy();base=undefined;ready=undefined;throw e;});
 }
 async function activate(progress: (fraction: number) => void,warming:()=>void) {
   const models = getModels();
+  const initializationStart=performance.now();
   const results = await Promise.allSettled(
     modelNames.map(async (name) => {
       diagnosticState.init[name] = "initializing";
@@ -115,6 +117,7 @@ async function activate(progress: (fraction: number) => void,warming:()=>void) {
       }
     }),
   );
+  diagnosticState.initMs=Math.round(performance.now()-initializationStart);
   if (results.some((r) => r.status === "rejected"))
     throw Error("Device model initialization failed.");
   warming();
@@ -128,6 +131,7 @@ async function activate(progress: (fraction: number) => void,warming:()=>void) {
   const start=performance.now();
   await infer("detector","Return an empty entities array.");
   diagnosticState.firstPromptMs=Math.round(performance.now()-start);
+  return {init:{...diagnosticState.init},sessionMs:diagnosticState.sessionMs,firstPromptMs:diagnosticState.firstPromptMs,initMs:diagnosticState.initMs};
 }
 export async function infer(
   model: "detector" | "lite" | "cloud",
@@ -135,7 +139,7 @@ export async function infer(
 ) {
   if(model==="detector" && base?.clone){
     const session=await base.clone();
-    try {const text=await session.prompt(prompt,{responseConstraint:schema});diagnosticState.source.detector="on_device";return {text,source:"on_device"};}
+    try {const text=await session.prompt(prompt,{responseConstraint:textSchema});diagnosticState.source.detector="on_device";return {text,source:"on_device"};}
     finally{session.destroy();}
   }
   const start=performance.now();

@@ -32,8 +32,19 @@ export default function App() {
   const active = maskedSpans(review?.spans ?? [], keptTypes);
   const [revision, setRevision] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
+  const startup=useRef<Promise<boolean>|null>(null);
+  const [initialization,setInitialization]=useState<Awaited<ReturnType<typeof enable>>>();
+  function startNano(){
+    return enable(n=>setStatus("downloading "+Math.round(n*100)+"%"),()=>setStatus("Warming up…")).then(record=>{
+      setInitialization(record);
+      setStatus("available");setDevice(true);return true;
+    }).catch(()=>{setStatus("unavailable");setError("Gemini Nano could not start. Review the pattern-only scan.");return false;});
+  }
   useEffect(() => {
-    void capability().then(setStatus);
+    startup.current=capability().then(state=>{
+      setStatus(state);
+      return configured && state==="available"?startNano():false;
+    });
   }, []);
   useEffect(() => {
     if (!result) return;
@@ -69,10 +80,11 @@ export default function App() {
     void work("Preparing local model…", async () => {
       setStatus("downloading 0%");
       try {
-        await enable((n) =>
+        const record=await enable((n) =>
           setStatus("downloading " + Math.round(n * 100) + "%"),
           ()=>setStatus("Warming up…"),
         );
+        setInitialization(record);
       } catch (error) {
         setStatus(await capability());
         throw error;
@@ -94,7 +106,9 @@ export default function App() {
   function detect(andAsk = false) {
     void work("Scanning on device…", async () => {
       reset();
-      const r = await scan(raw, device,(part,total)=>setBusy("Scanning part "+part+" of "+total+"…"));
+      if(!device && startup.current)setBusy("Warming up Gemini Nano…");
+      const ready=device || !!(await startup.current);
+      const r = await scan(raw, ready,(part,total)=>setBusy("Scanning part "+part+" of "+total+"…"));
       setReview(r);
       setSteps(r.steps);
       if (
@@ -258,6 +272,7 @@ export default function App() {
           }}
         />
         <CloudZone
+          raw={raw}
           preview={preview}
           request={request}
           result={result}
@@ -286,7 +301,7 @@ export default function App() {
         review={review}
         confirmed={confirmed}
         revision={revision + "-" + task + "-" + confirmed}
-        diagnostics={debug ? <Diagnostics /> : null}
+        diagnostics={debug ? <Diagnostics initialization={initialization}/> : null}
       />
     </div>
   );

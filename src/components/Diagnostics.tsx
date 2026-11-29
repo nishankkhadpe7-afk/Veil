@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { capability } from "../lib/capability";
 import { modelNames, diagnosticState, checkAttestation,testCloud } from "../lib/firebase";
-export function Diagnostics() {
+import type {enable} from "../lib/firebase";
+export function Diagnostics({initialization}:{initialization?:Awaited<ReturnType<typeof enable>>}) {
+  const activation=initialization??diagnosticState;
   const [availability, setAvailability] = useState("checking");
   const [check, setCheck] = useState("unchecked");
   const [probe,setProbe]=useState("idle");
@@ -14,7 +16,7 @@ export function Diagnostics() {
   return (
     <section className="panel">
       <h2>Developer diagnostics</h2>
-      <p>Session create: {diagnosticState.sessionMs??"—"} ms · first prompt: {diagnosticState.firstPromptMs??"—"} ms</p>
+      <p>SDK initialization: {activation.initMs===null?"pending":activation.initMs+" ms"} · Session create: {activation.sessionMs===null?"SDK-managed or pending":activation.sessionMs+" ms"} · first prompt: {activation.firstPromptMs??"—"} ms</p>
       <p>Last cloud error: {diagnosticState.cloudError}</p>
       <p>Last image inference: {diagnosticState.source.image??"unreported"}</p>
       <button disabled={probe==="testing"} onClick={()=>{setProbe("testing");void testCloud().then(setProbe)}}>Test cloud</button> {probe}
@@ -24,7 +26,7 @@ export function Diagnostics() {
       </p>
       {modelNames.map((name) => (
         <p key={name}>
-          {name} · initialization: {diagnosticState.init[name] ?? "idle"} · last
+          {name} · initialization: {activation.init[name] ?? "idle"} · last
           inference: {diagnosticState.source[name] ?? "unreported"}
         </p>
       ))}

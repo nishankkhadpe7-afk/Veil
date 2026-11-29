@@ -155,9 +155,9 @@ export function Header(p: {
         <Popover className={"nano " + state} label={<><i aria-hidden="true" />{text}</>}>
           <h4>Gemini Nano</h4>
           <p>{hint}</p>
-          <button className="btn ink" onClick={p.enable} disabled={p.enableDisabled || p.ready}>
+          {p.status==="downloadable" && <button className="btn ink" onClick={p.enable} disabled={p.enableDisabled || p.ready}>
             {p.ready ? "Running on this device" : "Turn on Gemini Nano"}
-          </button>
+          </button>}
         </Popover>
         <ThemeToggle />
         <Popover className="plain" label="Settings">

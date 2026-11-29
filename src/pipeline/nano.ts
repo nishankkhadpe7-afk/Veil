@@ -1,4 +1,5 @@
-import type { Span } from "./regex";
+import {nameCue, regexDetect,type Span} from "./regex";
+import {merge} from "./merge";
 export const kinds = [
   "PERSON",
   "ORG",
@@ -30,6 +31,7 @@ export const schema = {
   },
 };
 export type Reply = { text: string; source: string };
+export const textSchema={...schema,properties:{entities:schema.properties.entities},additionalProperties:false};
 export function entitySpans(text: string, entities: unknown[]): Span[] {
   const spans: Span[] = [];
   for (const item of entities) {
@@ -78,13 +80,20 @@ export async function nanoDetect(
     let source = "unreported",
       ok = false;
     try {
-      const response = await infer(
-        "Extract private entities. Copy sensitive substrings exactly into entities. Omit the optional transcription field. Document follows.\n" +
-          chunk,
-      );
+      let remaining=chunk;
+      for(const s of merge(regexDetect(chunk)).reverse()){
+        if(s.type!=="PERSON")remaining=remaining.slice(0,s.start)+" [masked] "+remaining.slice(s.end);
+      }
+      const response = await infer("List every person's name and other private entities verbatim. Ignore [masked]. Entities only.\n"+remaining);
       source = response.source;
       const parsed = JSON.parse(response.text);
       if (!Array.isArray(parsed?.entities)) throw Error("Invalid response");
+      if(nameCue.test(chunk) && !entitySpans(chunk,parsed.entities).some(s=>s.type==="PERSON")){
+        const retry=await infer("List only people's names, verbatim, as PERSON entities.\n"+remaining);
+        const names=JSON.parse(retry.text);
+        if(!Array.isArray(names?.entities))throw Error("Invalid name response");
+        parsed.entities.push(...names.entities);
+      }
       for (const entity of parsed.entities) {
         const matches = entitySpans(chunk, [entity]);
         if (!matches.length) flagAmbiguous();

@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode, type RefObject } from "react";
 import type { PipelineResult } from "../pipeline/run";
 import type { prepareRequest } from "../pipeline/request";
 import type { Span } from "../pipeline/regex";
+import {nameCue} from "../pipeline/regex";
+import {AnswerText} from "./AnswerText";
 import { tasks, type Task } from "../pipeline/tasks";
 import type { Review } from "../App";
 import { samples } from "../samples";
@@ -37,7 +39,7 @@ export function Tokenized({ text }: { text: string }) {
 }
 
 /** The model's placeholder answer with the real details put back, on this device. */
-function Restored({ masked, vault }: { masked: string; vault: Map<string, string> }) {
+export function Restored({ masked, vault }: { masked: string; vault: Map<string, string> }) {
   return (
     <>
       {masked.split(TOKEN).map((part, i) => {
@@ -313,9 +315,9 @@ export function DeviceZone(p: DeviceProps) {
             {result.failure ? (
               result.failure
             ) : result.maskedAnswer && request ? (
-              <Restored masked={result.maskedAnswer} vault={request.vault} />
+              <AnswerText text={result.maskedAnswer} leaf={s=><Restored masked={s} vault={request.vault}/>}/>
             ) : (
-              result.answer
+              <AnswerText text={result.answer}/>
             )}
           </div>
           {!result.failure && (
@@ -331,6 +333,7 @@ export function DeviceZone(p: DeviceProps) {
 }
 
 export function CloudZone({
+  raw,
   preview,
   request,
   result,
@@ -338,6 +341,7 @@ export function CloudZone({
   review,
   phase,
 }: {
+  raw:string;
   preview: string | null;
   request: Request | null;
   result: PipelineResult | null;
@@ -371,7 +375,8 @@ export function CloudZone({
             <p className={"count" + (leaks ? " bad" : "")}>
               <span className="count-n">{leaks ?? 0}</span>
               <span>
-                {leaks ? "of your hidden details are still in this message, so sending is blocked." : leaks === 0 ? "of your hidden details are in this message." : ""}
+                {leaks ? "of the details Veil hid are still in this message, so sending is blocked." : leaks === 0 ? "of the details Veil hid are in this message." : ""}
+                {nameCue.test(raw) && review && !review.spans.some(s=>s.type==="PERSON") && <small>Names found: 0. Check the greeting and name fields before sharing.</small>}
                 <small>Veil checks the exact text before it goes. Read it anyway: no detector is perfect.</small>
               </span>
             </p>
@@ -389,9 +394,7 @@ export function CloudZone({
               </span>
             )}
           </h3>
-          <pre>
-            <Tokenized text={result.maskedAnswer} />
-          </pre>
+          <AnswerText text={result.maskedAnswer} leaf={s=><Tokenized text={s}/>}/>
           {think?.inferenceSource === "on_device" && <p className="carbon-note">Gemini couldn't be reached. Nano answered locally. {result.cloudIssue}</p>}
         </article>
       )}
