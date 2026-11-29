@@ -1,0 +1,23 @@
+# dependencies and builds
+node_modules/
+dist/
+*.zip
+
+# secrets: Firebase keys and the App Check debug token
+.env*
+!.env.example
+
+# Firebase CLI cache and logs
+.firebase/
+*-debug.log
+*.log
+
+# local working files (not part of the project)
+prompt.md
+Claude outputs/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
