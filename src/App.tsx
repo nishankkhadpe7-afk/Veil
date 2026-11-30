@@ -11,6 +11,11 @@ import { samples } from "./samples";
 import { Header, Stepper, Hero, type Phase } from "./components/Panels";
 import { DeviceZone, CloudZone } from "./components/InputPanel";
 import { Dock } from "./components/Dock";
+import { getDisclosureRecommendations } from "./veil-core/disclosure";
+import {
+  getShieldRecommendations,
+  type ShieldPreset,
+} from "./veil-core/shield";
 
 export type Review = Awaited<ReturnType<typeof scan>>;
 
@@ -30,6 +35,33 @@ export default function App() {
   const [autoAsk, setAutoAsk] = useState(false);
   const [keptTypes, setKeptTypes] = useState<Set<string>>(new Set());
   const active = maskedSpans(review?.spans ?? [], keptTypes);
+  const disclosure = getDisclosureRecommendations(
+  task,
+  [...new Set(review?.spans.map((span) => span.type) ?? [])],
+);
+const [shieldPreset, setShieldPreset] =
+  useState<ShieldPreset>("Finance");
+
+const shield = getShieldRecommendations(
+  shieldPreset,
+  [...new Set(review?.spans.map((span) => span.type) ?? [])],
+);
+
+function applyShield() {
+  if (!review) return;
+
+  const next = new Set(keptTypes);
+
+  shield.recommendedTypes.forEach((type) => {
+    next.delete(type);
+  });
+
+  setKeptTypes(next);
+  setRevision((n) => n + 1);
+  confirm(false);
+  setResult(null);
+  setSteps(review.steps);
+}
   const [revision, setRevision] = useState(0);
   const [phase, setPhase] = useState<Phase>("idle");
   const startup=useRef<Promise<boolean>|null>(null);
@@ -243,8 +275,13 @@ export default function App() {
             active,
             request,
             keptTypes,
-            toggleType,
-            task,
+toggleType,
+disclosure,
+shield,
+shieldPreset,
+setShieldPreset,
+applyShield,
+task,
             setTask: (v: Task) => {
               setTask(v);
               confirm(false);

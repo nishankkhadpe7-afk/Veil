@@ -1,4 +1,5 @@
-export type Span = { start: number; end: number; type: string };
+import type { Span } from "../veil-core/types";
+export type { Span } from "../veil-core/types";
 
 function luhn(value: string) {
   const digits = value.replace(/\D/g, "");
