@@ -8,6 +8,9 @@ import { tasks, type Task } from "../pipeline/tasks";
 import type { Review } from "../App";
 import { samples } from "../samples";
 import { Badge, type Phase } from "./Panels";
+import type { DisclosureSuggestion } from "../veil-core/disclosure";
+import type { ShieldPreset } from "../veil-core/shield";
+import { getShieldRecommendations } from "../veil-core/shield";
 
 type Request = ReturnType<typeof prepareRequest>;
 const TOKEN = /(⟦[^⟦⟧\n]+⟧)/g;
@@ -123,8 +126,13 @@ type DeviceProps = {
   active: Span[];
   request: Request | null;
   keptTypes: Set<string>;
-  toggleType: (t: string) => void;
-  task: Task;
+toggleType: (t: string) => void;
+disclosure: DisclosureSuggestion;
+shield: ReturnType<typeof getShieldRecommendations>;
+shieldPreset: ShieldPreset;
+setShieldPreset: (preset: ShieldPreset) => void;
+applyShield: () => void;
+task: Task;
   setTask: (t: Task) => void;
   detect: () => void;
   autoAsk: boolean;
@@ -166,6 +174,41 @@ export function DeviceZone(p: DeviceProps) {
         </div>
       </header>
 
+      <div className="shield-panel">
+  <strong>Privacy Shield</strong>
+
+  <select
+    aria-label="Choose privacy shield"
+    value={p.shieldPreset}
+    onChange={(e) =>
+      p.setShieldPreset(e.target.value as ShieldPreset)
+    }
+  >
+    <option value="Finance">Finance</option>
+    <option value="Health">Health</option>
+    <option value="Legal">Legal</option>
+    <option value="Career">Career</option>
+  </select>
+
+  <p>{p.shield.description}</p>
+
+  <p>
+    Detected categories to protect:{" "}
+    {p.shield.recommendedTypes.length
+      ? p.shield.recommendedTypes.join(", ")
+      : "None detected yet"}
+  </p>
+
+  <button
+    type="button"
+    className="btn quiet"
+    disabled={!review || p.shield.recommendedTypes.length === 0}
+    onClick={p.applyShield}
+  >
+    Apply protection
+  </button>
+</div>
+
       <div className="views" role="tablist" aria-label="Document view">
         <button role="tab" type="button" aria-selected={tab === "review"} disabled={!review} onClick={() => setTab("review")}>
           Redacted
@@ -179,6 +222,22 @@ export function DeviceZone(p: DeviceProps) {
       </div>
 
       <div className="page">
+        {review && (
+  <div className="hint" role="status">
+    <strong>Local disclosure suggestion</strong>
+    <p>{p.disclosure.reason}</p>
+    <p>
+      Relevant detected fields:{" "}
+      {p.disclosure.recommendedTypes.length
+        ? p.disclosure.recommendedTypes.join(", ")
+        : "None recommended"}
+    </p>
+    <small>
+      Suggestions only. Nothing is automatically disclosed.
+      Review and choose each field yourself.
+    </small>
+  </div>
+)}
         {tab === "source" && (
           <>
             <textarea

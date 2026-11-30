@@ -64,6 +64,39 @@ describe("local detection and masking", () => {
       unmatched: ["⟦OTHER_7⟧"],
     });
   });
+      it("rejects invalid redaction spans", () => {
+    const invalidSpans = [
+      { start: -1, end: 4, type: "EMAIL" },
+      { start: 0, end: 0, type: "EMAIL" },
+      { start: 0, end: 10, type: "EMAIL" },
+      { start: 0.5, end: 4, type: "EMAIL" },
+      { start: 0, end: 4.5, type: "EMAIL" },
+      { start: 0, end: 4, type: "" },
+    ];
+
+    for (const span of invalidSpans) {
+      expect(() => redact("test", [span])).toThrow(
+        "Invalid redaction span",
+      );
+    }
+  });
+
+  it("accepts valid spans at the text boundaries", () => {
+    const result = redact("test", [
+      { start: 0, end: 4, type: "EMAIL" },
+    ]);
+
+    expect(result.redacted).toBe("⟦EMAIL_1⟧");
+    expect(result.vault.get("⟦EMAIL_1⟧")).toBe("test");
+  });
+
+  it("rejects invalid spans before making a cloud request", async () => {
+    await expect(
+      run("private", [{ start: -1, end: 4, type: "EMAIL" }], "Reply", opts),
+    ).rejects.toThrow("Invalid redaction span");
+
+    expect(infer).not.toHaveBeenCalled();
+  });
   it("finds repeated names across overlapping chunks", async () => {
     const text = "x".repeat(1998) + "Mira Mira";
     const result = await nanoDetect(
